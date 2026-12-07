@@ -14,7 +14,7 @@ public final class FriendData extends SavedData {
 
     public static FriendData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
-            new Factory<>(FriendData::new, FriendData::load), KEY);
+            FriendData::load, FriendData::new, KEY);
     }
     public static FriendData load(CompoundTag tag) {
         FriendData data = new FriendData();
