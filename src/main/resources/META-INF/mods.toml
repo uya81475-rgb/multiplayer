@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+[[mods]]
+modId="cloudfriends"
+version="0.1.0-alpha"
+displayName="CloudFriends"
+description='''Friend and host-session prototype for Minecraft Forge 1.20.1.'''
+[[dependencies.cloudfriends]]
+modId="forge"
+mandatory=true
+versionRange="[47.2.0,48)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.cloudfriends]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="BOTH"
