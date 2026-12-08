@@ -255,7 +255,7 @@ public final class RelayTransport {
             minecraft.execute(() -> {
                 status.accept("ワールドに接続しています…");
                 ServerAddress address = ServerAddress.parseString("127.0.0.1:" + port);
-                ServerData data = new ServerData("CloudFriends", "127.0.0.1:" + port, ServerData.Type.OTHER);
+                ServerData data = new ServerData("CloudFriends", "127.0.0.1:" + port, false);
                 ConnectScreen.startConnecting(parent, minecraft, address, data, false);
             });
         }
