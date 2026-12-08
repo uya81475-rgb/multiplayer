@@ -8,6 +8,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.integrated.IntegratedServer;
 
+import java.io.IOException;
+import java.net.ServerSocket;
+
 /** CloudFriends friend and remote-world screen. */
 public class FriendsScreen extends Screen {
     private EditBox endpointBox;
@@ -76,11 +79,27 @@ public class FriendsScreen extends Screen {
     private void publishWorld() {
         Minecraft minecraft = Minecraft.getInstance();
         IntegratedServer server = minecraft.getSingleplayerServer();
-        if (server == null || !server.isPublished() || server.getPort() <= 0) {
-            status = "先にESC →「LANに公開」でワールドを公開してね";
+        if (server == null) {
+            status = "シングルプレイのワールドを開いてから使ってね";
             return;
         }
-        status = "Cloudflareに部屋を作成しています…";
+        if (!server.isPublished()) {
+            try (ServerSocket probe = new ServerSocket(0)) {
+                boolean opened = server.publishServer(server.getDefaultGameType(), false, probe.getLocalPort());
+                if (!opened) {
+                    status = "ワールドをLAN公開できませんでした";
+                    return;
+                }
+            } catch (IOException ex) {
+                status = "LAN公開用ポートを確保できませんでした";
+                return;
+            }
+        }
+        if (server.getPort() <= 0) {
+            status = "ワールドの公開ポートを取得できませんでした";
+            return;
+        }
+        status = "ワールドを公開してCloudflareに部屋を作成しています…";
         RelayTransport.hostWorld(endpointBox.getValue(), server.getPort(), this::setStatus);
     }
 
@@ -116,7 +135,7 @@ public class FriendsScreen extends Screen {
         int center = this.width / 2;
         graphics.drawCenteredString(this.font, this.title, center, 24, 0xFFFFFF);
         graphics.drawCenteredString(this.font, "Cloudflare Worker URL", center, 48, 0xDDDDDD);
-        graphics.drawCenteredString(this.font, "ワールドを公開する人はコードを友達に教えてね", center, 82, 0xAAAAAA);
+        graphics.drawCenteredString(this.font, "ワールドを公開すると招待コードを自動コピーします", center, 82, 0xAAAAAA);
         graphics.drawCenteredString(this.font, "招待コード", center, 122, 0xDDDDDD);
         graphics.drawCenteredString(this.font, "同じワールドにいるプレイヤーのフレンド管理", center, 184, 0xDDDDDD);
         graphics.drawCenteredString(this.font, status, center, 300, 0xFFD966);
