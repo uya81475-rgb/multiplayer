@@ -11,7 +11,7 @@ This folder contains the Cloudflare relay service used by CloudFriends. It is a 
 - Binary WebSocket frames are relayed between host and guest.
 - Rooms expire after three hours; only one guest is supported in this first relay version.
 
-**Important:** This is the relay foundation only. The Forge mod still needs the local TCP-to-WebSocket bridge and Minecraft connection-screen integration before an invitation can join a world. Do not treat the current mod build as supporting remote one-click joining yet.
+The Forge 1.20.1 mod now includes an initial local TCP-to-WebSocket bridge and UI buttons for publishing a world and joining with a code. The end-to-end path has not yet been verified with two separate PCs, so treat it as experimental until that test passes.
 
 ## Deploy to a free Cloudflare Workers account
 
@@ -21,7 +21,9 @@ Requirements: Node.js 20+ and a Cloudflare account.
 2. In this directory, run `wrangler login` and finish the browser authorization.
 3. Deploy: `wrangler deploy`.
 4. Copy the deployed HTTPS URL, for example `https://cloudfriends-relay.<your-subdomain>.workers.dev`.
-5. Set that URL as the relay endpoint in the Forge mod's CloudFriends settings when the client integration is added.
+5. In Minecraft, install the same CloudFriends Forge 1.20.1 JAR on both PCs.
+6. Open a singleplayer world on the host and press N. Paste the Worker URL into the Cloudflare Worker URL box, then choose **ワールドを公開**. The mod opens the world to LAN, creates a relay room, and copies the invite code.
+7. On the guest PC, open Minecraft with the same mod, press N, paste the same Worker URL and invite code, then choose **コードで参加**.
 
 The Durable Object uses SQLite storage, which is the backend supported for new Durable Objects on Cloudflare Workers Free. Free-plan quotas apply; exceeding a quota can cause requests to fail. See Cloudflare's current pricing and limits:
 - https://developers.cloudflare.com/durable-objects/platform/pricing/
