@@ -98,7 +98,7 @@ public final class RelayTransport {
         }
 
         try {
-            ServerSocket localServer = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+            ServerSocket localServer = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
             int localPort = localServer.getLocalPort();
             URI wsUri = URI.create(base.replaceFirst("^https:", "wss:")
                     .replaceFirst("^http:", "ws:")
