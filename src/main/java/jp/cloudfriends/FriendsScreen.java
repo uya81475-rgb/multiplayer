@@ -84,14 +84,15 @@ public class FriendsScreen extends Screen {
             return;
         }
         if (!server.isPublished()) {
+            int port;
             try (ServerSocket probe = new ServerSocket(0)) {
-                boolean opened = server.publishServer(server.getDefaultGameType(), false, probe.getLocalPort());
-                if (!opened) {
-                    status = "ワールドをLAN公開できませんでした";
-                    return;
-                }
+                port = probe.getLocalPort();
             } catch (IOException ex) {
                 status = "LAN公開用ポートを確保できませんでした";
+                return;
+            }
+            if (!server.publishServer(server.getDefaultGameType(), false, port)) {
+                status = "ワールドをLAN公開できませんでした";
                 return;
             }
         }
