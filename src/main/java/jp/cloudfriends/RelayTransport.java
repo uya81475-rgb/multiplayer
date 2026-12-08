@@ -7,7 +7,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
-import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,6 +29,10 @@ import java.util.function.Consumer;
  * The host must have opened the integrated world to LAN first.
  */
 public final class RelayTransport {
+    private static volatile WebSocket activeHostSocket;
+    private static volatile WebSocket activeGuestSocket;
+    private static volatile ServerSocket activeGuestServer;
+
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(12))
             .build();
@@ -71,6 +74,7 @@ public final class RelayTransport {
                                 if (error != null) {
                                     status.accept("中継サーバーに接続できません: " + shortMessage(error));
                                 } else {
+                                    activeHostSocket = socket;
                                     status.accept("招待コード: " + room.code() + "（クリップボードにもコピーしたよ）");
                                     Minecraft.getInstance().execute(() ->
                                             Minecraft.getInstance().keyboardHandler.setClipboard(room.code()));
@@ -111,12 +115,27 @@ public final class RelayTransport {
                         if (error != null) {
                             closeQuietly(localServer);
                             status.accept("招待に接続できません: " + shortMessage(error));
+                        } else {
+                            activeGuestSocket = socket;
+                            activeGuestServer = localServer;
                         }
                     });
 
         } catch (IOException | IllegalArgumentException ex) {
             status.accept("接続準備に失敗: " + shortMessage(ex));
         }
+    }
+
+    public static void stopAll() {
+        WebSocket host = activeHostSocket;
+        WebSocket guest = activeGuestSocket;
+        ServerSocket guestServer = activeGuestServer;
+        activeHostSocket = null;
+        activeGuestSocket = null;
+        activeGuestServer = null;
+        if (host != null) host.sendClose(WebSocket.NORMAL_CLOSURE, "world_closed");
+        if (guest != null) guest.sendClose(WebSocket.NORMAL_CLOSURE, "world_closed");
+        closeQuietly(guestServer);
     }
 
     private static String normalizeEndpoint(String endpoint) {
@@ -207,6 +226,7 @@ public final class RelayTransport {
         @Override
         public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
             closeQuietly(gameSocket);
+            activeHostSocket = null;
             status.accept("CloudFriendsの中継接続が終了しました");
             return null;
         }
@@ -214,6 +234,7 @@ public final class RelayTransport {
         @Override
         public void onError(WebSocket webSocket, Throwable error) {
             closeQuietly(gameSocket);
+            activeHostSocket = null;
             status.accept("中継エラー: " + shortMessage(error));
         }
     }
@@ -294,6 +315,8 @@ public final class RelayTransport {
         public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
             closeQuietly(gameSocket);
             closeQuietly(localServer);
+            activeGuestSocket = null;
+            activeGuestServer = null;
             status.accept("招待への接続が終了しました");
             return null;
         }
@@ -302,6 +325,8 @@ public final class RelayTransport {
         public void onError(WebSocket webSocket, Throwable error) {
             closeQuietly(gameSocket);
             closeQuietly(localServer);
+            activeGuestSocket = null;
+            activeGuestServer = null;
             status.accept("中継エラー: " + shortMessage(error));
         }
     }
