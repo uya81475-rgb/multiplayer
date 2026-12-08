@@ -146,6 +146,10 @@ export class Room {
       for (const guest of this.ctx.getWebSockets("guest")) {
         try { guest.close(1012, "host_disconnected"); } catch { /* already closed */ }
       }
+    } else if (role === "guest") {
+      for (const host of this.ctx.getWebSockets("host")) {
+        try { host.send("GUEST_DISCONNECTED"); } catch { /* already closed */ }
+      }
     }
   }
 
@@ -155,6 +159,10 @@ export class Room {
     if (role === "host") {
       for (const guest of this.ctx.getWebSockets("guest")) {
         try { guest.close(1012, "host_disconnected"); } catch { /* already closed */ }
+      }
+    } else if (role === "guest") {
+      for (const host of this.ctx.getWebSockets("host")) {
+        try { host.send("GUEST_DISCONNECTED"); } catch { /* already closed */ }
       }
     }
   }
