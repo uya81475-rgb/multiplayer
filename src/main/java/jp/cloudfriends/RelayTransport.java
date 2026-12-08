@@ -106,7 +106,7 @@ public final class RelayTransport {
 
             HTTP.newWebSocketBuilder()
                     .connectTimeout(Duration.ofSeconds(15))
-                    .buildAsync(wsUri, new GuestListener(localServer, status))
+                    .buildAsync(wsUri, new GuestListener(localServer, status, localPort, parent))
                     .whenComplete((socket, error) -> {
                         if (error != null) {
                             closeQuietly(localServer);
@@ -114,8 +114,6 @@ public final class RelayTransport {
                         }
                     });
 
-            // The listener opens the game connection only after the relay is ready.
-            GuestListener.setPendingJoin(localPort, parent);
         } catch (IOException | IllegalArgumentException ex) {
             status.accept("接続準備に失敗: " + shortMessage(ex));
         }
@@ -217,20 +215,17 @@ public final class RelayTransport {
     }
 
     private static final class GuestListener implements WebSocket.Listener {
-        private static volatile int pendingPort;
-        private static volatile Screen pendingParent;
         private final ServerSocket localServer;
         private final Consumer<String> status;
+        private final int localPort;
+        private final Screen parent;
         private volatile Socket gameSocket;
 
-        private GuestListener(ServerSocket localServer, Consumer<String> status) {
+        private GuestListener(ServerSocket localServer, Consumer<String> status, int localPort, Screen parent) {
             this.localServer = localServer;
             this.status = status;
-        }
-
-        static void setPendingJoin(int port, Screen parent) {
-            pendingPort = port;
-            pendingParent = parent;
+            this.localPort = localPort;
+            this.parent = parent;
         }
 
         @Override
@@ -252,8 +247,7 @@ public final class RelayTransport {
             acceptThread.start();
 
             Minecraft minecraft = Minecraft.getInstance();
-            int port = pendingPort;
-            Screen parent = pendingParent;
+            int port = localPort;
             minecraft.execute(() -> {
                 status.accept("ワールドに接続しています…");
                 ServerAddress address = ServerAddress.parseString("127.0.0.1:" + port);
