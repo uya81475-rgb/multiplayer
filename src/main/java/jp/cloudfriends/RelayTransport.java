@@ -161,7 +161,11 @@ public final class RelayTransport {
 
         @Override
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-            if ("CONNECT".contentEquals(data) && gameSocket == null) {
+            if ("GUEST_DISCONNECTED".contentEquals(data)) {
+                closeQuietly(gameSocket);
+                gameSocket = null;
+                status.accept("フレンドが退出しました。招待コードは引き続き使えます");
+            } else if ("CONNECT".contentEquals(data) && gameSocket == null) {
                 Thread thread = new Thread(() -> {
                     try {
                         Socket socket = new Socket("127.0.0.1", minecraftPort);
