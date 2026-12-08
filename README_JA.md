@@ -24,6 +24,15 @@ Essential風の「フレンドと自分のワールドを共有する」MODの�
 - `/cfriends invite <オンラインのプレイヤー>`: 招待メッセージ送信（接続はまだ自動化されません）
 - フレンドUUIDをワールドデータに保存
 
+## Cloudflare中継サーバー（通信基盤の第1段階）
+- `cloudflare-relay/` にCloudflare Workers + Durable ObjectsのWebSocket中継サービスを追加
+- ルームコードとホスト専用トークンを発行し、ホスト1人・ゲスト1人の間でバイナリ通信を中継
+- ルームは3時間で期限切れ
+- Workers Freeで利用できるSQLite Durable Objectsを使用（無料枠・利用上限あり）
+- デプロイ手順は `cloudflare-relay/README.md` を参照
+
+**重要：この段階では中継サービスのソースを追加しただけです。Forge MOD側のTCP/WebSocketブリッジ、招待コード画面、ワンクリック接続はまだ未実装です。Cloudflareへデプロイしても、現時点のMODだけでは遠隔参加できません。**
+
 ## まだ未実装・未確認
 - アカウント登録、オンライン状態、フレンド検索
 - 実際のフレンド一覧データを表示するGUI、追加・削除ボタン
