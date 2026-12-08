@@ -109,6 +109,9 @@ export class Room {
     if (sameRole.length > 0) {
       return json({ error: role === "host" ? "host_already_connected" : "guest_slot_full" }, 409);
     }
+    if (role === "guest" && this.ctx.getWebSockets("host").length === 0) {
+      return json({ error: "host_offline" }, 409);
+    }
 
     const pair = new WebSocketPair();
     const client = pair[0];
