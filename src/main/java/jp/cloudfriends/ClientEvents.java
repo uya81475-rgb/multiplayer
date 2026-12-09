@@ -40,7 +40,9 @@ public final class ClientEvents {
         public static void onTitleScreenInit(ScreenEvent.Init.Post event) {
             if (!(event.getScreen() instanceof TitleScreen)) return;
             int x = event.getScreen().width / 2 - 100;
-            int y = event.getScreen().height / 4 + 144;
+            // Vanilla's title menu has a settings/quit row here. Keep CloudFriends
+            // below that row with a clear gap so it never covers the vanilla buttons.
+            int y = event.getScreen().height / 4 + 168;
             event.addListener(Button.builder(Component.literal("CloudFriends - フレンド参加"), button ->
                     Minecraft.getInstance().setScreen(new FriendsScreen(event.getScreen())))
                     .bounds(x, y, 200, 20).build());
