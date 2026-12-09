@@ -13,13 +13,19 @@ import java.net.ServerSocket;
 
 /** CloudFriends friend and remote-world screen. */
 public class FriendsScreen extends Screen {
+    private final Screen parent;
     private EditBox endpointBox;
     private EditBox roomCodeBox;
     private EditBox playerName;
     private String status = "Cloudflare WorkerのURLを設定してね";
 
     public FriendsScreen() {
+        this(null);
+    }
+
+    public FriendsScreen(Screen parent) {
         super(Component.literal("CloudFriends - フレンド"));
+        this.parent = parent;
     }
 
     @Override
@@ -142,6 +148,11 @@ public class FriendsScreen extends Screen {
         graphics.drawCenteredString(this.font, status, center, 300, 0xFFD966);
         graphics.drawCenteredString(this.font, "遠隔接続はホストがワールドを開いている間だけ有効です（ホスト＋フレンド最大7人）", center, 320, 0xAAAAAA);
         super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public void onClose() {
+        Minecraft.getInstance().setScreen(parent);
     }
 
     @Override
