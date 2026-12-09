@@ -21,12 +21,16 @@ import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
 
 /**
- * TCP-over-WebSocket bridge for one remote guest.
- * The host must have opened the integrated world to LAN first.
+ * TCP-over-WebSocket bridge for one host and up to seven remote guests.
+ * Each guest receives an isolated TCP connection to the integrated server.
+ * Host-to-relay binary frames carry a 4-byte unsigned guest ID prefix.
  */
 public final class RelayTransport {
     private static volatile WebSocket activeHostSocket;
@@ -75,7 +79,7 @@ public final class RelayTransport {
                                     status.accept("中継サーバーに接続できません: " + shortMessage(error));
                                 } else {
                                     activeHostSocket = socket;
-                                    status.accept("招待コード: " + room.code() + "（クリップボードにもコピーしたよ）");
+                                    status.accept("招待コード: " + room.code() + "（最大7人を招待できます。コードはクリップボードにもコピーしたよ）");
                                     Minecraft.getInstance().execute(() ->
                                             Minecraft.getInstance().keyboardHandler.setClipboard(room.code()));
                                 }
@@ -160,12 +164,20 @@ public final class RelayTransport {
         try { closeable.close(); } catch (Exception ignored) { }
     }
 
+    private static ByteBuffer withGuestId(int guestId, byte[] payload, int length) {
+        ByteBuffer frame = ByteBuffer.allocate(4 + length);
+        frame.putInt(guestId);
+        frame.put(payload, 0, length);
+        frame.flip();
+        return frame;
+    }
+
     private record RoomInfo(String code, String hostToken, String connectUrl) { }
 
     private static final class HostListener implements WebSocket.Listener {
         private final int minecraftPort;
         private final Consumer<String> status;
-        private volatile Socket gameSocket;
+        private final ConcurrentMap<Integer, Socket> gameSockets = new ConcurrentHashMap<>();
 
         private HostListener(int minecraftPort, Consumer<String> status) {
             this.minecraftPort = minecraftPort;
@@ -174,30 +186,40 @@ public final class RelayTransport {
 
         @Override
         public void onOpen(WebSocket webSocket) {
-            status.accept("ワールド公開中。フレンドの参加を待っています");
+            status.accept("ワールド公開中。最大7人のフレンドが参加できます");
             webSocket.request(1);
         }
 
         @Override
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-            if ("GUEST_DISCONNECTED".contentEquals(data)) {
-                closeQuietly(gameSocket);
-                gameSocket = null;
-                status.accept("フレンドが退出しました。招待コードは引き続き使えます");
-            } else if ("CONNECT".contentEquals(data) && gameSocket == null) {
-                Thread thread = new Thread(() -> {
-                    try {
-                        Socket socket = new Socket("127.0.0.1", minecraftPort);
-                        gameSocket = socket;
-                        status.accept("フレンドが接続しました");
-                        pumpSocketToWebSocket(socket, webSocket);
-                    } catch (IOException ex) {
-                        status.accept("ワールドへの接続に失敗: " + ex.getMessage());
-                        webSocket.sendText("HOST_CONNECT_FAILED", true);
+            String message = data.toString();
+            if (message.startsWith("CONNECT:")) {
+                try {
+                    int guestId = Integer.parseUnsignedInt(message.substring("CONNECT:".length()));
+                    if (!gameSockets.containsKey(guestId)) {
+                        Socket socket = new Socket();
+                        socket.connect(new java.net.InetSocketAddress("127.0.0.1", minecraftPort), 5000);
+                        socket.setTcpNoDelay(true);
+                        Socket previous = gameSockets.putIfAbsent(guestId, socket);
+                        if (previous != null) {
+                            closeQuietly(socket);
+                        } else {
+                            status.accept("フレンドが参加しました（現在 " + gameSockets.size() + " 人）");
+                            pumpSocketToWebSocket(socket, webSocket, guestId);
+                        }
                     }
-                }, "CloudFriends-host-bridge");
-                thread.setDaemon(true);
-                thread.start();
+                } catch (Exception ex) {
+                    status.accept("フレンドのワールド接続に失敗: " + ex.getMessage());
+                    String id = message.substring("CONNECT:".length());
+                    webSocket.sendText("HOST_CONNECT_FAILED:" + id, true);
+                }
+            } else if (message.startsWith("DISCONNECT:")) {
+                try {
+                    int guestId = Integer.parseUnsignedInt(message.substring("DISCONNECT:".length()));
+                    Socket socket = gameSockets.remove(guestId);
+                    closeQuietly(socket);
+                    status.accept("フレンドが退出しました（参加中 " + gameSockets.size() + " 人）");
+                } catch (NumberFormatException ignored) { }
             }
             webSocket.request(1);
             return null;
@@ -205,18 +227,21 @@ public final class RelayTransport {
 
         @Override
         public CompletionStage<?> onBinary(WebSocket webSocket, ByteBuffer data, boolean last) {
-            Socket socket = gameSocket;
-            if (socket != null && socket.isConnected()) {
-                try {
-                    byte[] bytes = new byte[data.remaining()];
-                    data.get(bytes);
-                    OutputStream out = socket.getOutputStream();
-                    out.write(bytes);
-                    out.flush();
-                } catch (IOException ex) {
-                    closeQuietly(socket);
-                    gameSocket = null;
-                    status.accept("ゲーム通信が切断されました");
+            if (data.remaining() >= 4) {
+                int guestId = data.getInt();
+                Socket socket = gameSockets.get(guestId);
+                if (socket != null && socket.isConnected()) {
+                    try {
+                        byte[] bytes = new byte[data.remaining()];
+                        data.get(bytes);
+                        OutputStream out = socket.getOutputStream();
+                        out.write(bytes);
+                        out.flush();
+                    } catch (IOException ex) {
+                        gameSockets.remove(guestId, socket);
+                        closeQuietly(socket);
+                        status.accept("フレンドとのゲーム通信が切断されました");
+                    }
                 }
             }
             webSocket.request(1);
@@ -225,7 +250,7 @@ public final class RelayTransport {
 
         @Override
         public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
-            closeQuietly(gameSocket);
+            closeAllGuests();
             activeHostSocket = null;
             status.accept("CloudFriendsの中継接続が終了しました");
             return null;
@@ -233,9 +258,14 @@ public final class RelayTransport {
 
         @Override
         public void onError(WebSocket webSocket, Throwable error) {
-            closeQuietly(gameSocket);
+            closeAllGuests();
             activeHostSocket = null;
             status.accept("中継エラー: " + shortMessage(error));
+        }
+
+        private void closeAllGuests() {
+            for (Socket socket : gameSockets.values()) closeQuietly(socket);
+            gameSockets.clear();
         }
     }
 
@@ -262,7 +292,7 @@ public final class RelayTransport {
                     Socket socket = localServer.accept();
                     gameSocket = socket;
                     closeQuietly(localServer);
-                    pumpSocketToWebSocket(socket, webSocket);
+                    pumpSocketToWebSocket(socket, webSocket, null);
                 } catch (IOException ex) {
                     status.accept("ローカル接続に失敗: " + ex.getMessage());
                     webSocket.abort();
@@ -331,19 +361,26 @@ public final class RelayTransport {
         }
     }
 
-    private static void pumpSocketToWebSocket(Socket socket, WebSocket webSocket) {
+    private static void pumpSocketToWebSocket(Socket socket, WebSocket webSocket, Integer guestId) {
         Thread reader = new Thread(() -> {
             try (InputStream in = socket.getInputStream()) {
                 byte[] buffer = new byte[16 * 1024];
                 int count;
                 while ((count = in.read(buffer)) >= 0) {
                     if (count == 0) continue;
-                    webSocket.sendBinary(ByteBuffer.wrap(java.util.Arrays.copyOf(buffer, count)), true).join();
+                    byte[] payload = Arrays.copyOf(buffer, count);
+                    ByteBuffer frame = guestId == null
+                            ? ByteBuffer.wrap(payload)
+                            : withGuestId(guestId, payload, count);
+                    webSocket.sendBinary(frame, true).join();
                 }
             } catch (Exception ignored) {
                 // A peer closing its Minecraft connection is a normal end of the tunnel.
             } finally {
                 closeQuietly(socket);
+                if (guestId != null) {
+                    // The guest WebSocket will also notify the host when its own side closes.
+                }
             }
         }, "CloudFriends-tcp-reader");
         reader.setDaemon(true);
