@@ -140,7 +140,7 @@ public class FriendsScreen extends Screen {
         graphics.drawCenteredString(this.font, "招待コード", center, 122, 0xDDDDDD);
         graphics.drawCenteredString(this.font, "同じワールドにいるプレイヤーのフレンド管理", center, 184, 0xDDDDDD);
         graphics.drawCenteredString(this.font, status, center, 300, 0xFFD966);
-        graphics.drawCenteredString(this.font, "遠隔接続はホストがワールドを開いている間だけ有効です（現在は1人参加）", center, 320, 0xAAAAAA);
+        graphics.drawCenteredString(this.font, "遠隔接続はホストがワールドを開いている間だけ有効です（ホスト＋フレンド最大7人）", center, 320, 0xAAAAAA);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
