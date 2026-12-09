@@ -95,13 +95,15 @@ export class Room {
     }
 
     const setup = await this.ctx.storage.get(["hostToken", "expiresAt"]);
-    if (!setup.hostToken || !setup.expiresAt || setup.expiresAt <= Date.now()) {
+    const hostToken = setup.get("hostToken");
+    const expiresAt = setup.get("expiresAt");
+    if (!hostToken || !expiresAt || expiresAt <= Date.now()) {
       return json({ error: "room_expired" }, 410);
     }
 
     const role = url.searchParams.get("role");
     if (role !== "host" && role !== "guest") return json({ error: "invalid_role" }, 400);
-    if (role === "host" && url.searchParams.get("token") !== setup.hostToken) {
+    if (role === "host" && url.searchParams.get("token") !== hostToken) {
       return json({ error: "invalid_host_token" }, 403);
     }
 
