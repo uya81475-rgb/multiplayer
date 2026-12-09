@@ -5,6 +5,10 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -31,6 +35,16 @@ public final class ClientEvents {
     @Mod.EventBusSubscriber(modid = CloudFriends.MOD_ID, value = Dist.CLIENT)
     public static final class ClientForgeEvents {
         private ClientForgeEvents() { }
+
+        @SubscribeEvent
+        public static void onTitleScreenInit(ScreenEvent.Init.Post event) {
+            if (!(event.getScreen() instanceof TitleScreen)) return;
+            int x = event.getScreen().width / 2 - 100;
+            int y = event.getScreen().height / 4 + 96;
+            event.addListener(Button.builder(Component.literal("CloudFriends - フレンド参加"), button ->
+                    Minecraft.getInstance().setScreen(new FriendsScreen(event.getScreen())))
+                    .bounds(x, y, 200, 20).build());
+        }
 
         @SubscribeEvent
         public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
