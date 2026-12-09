@@ -13,7 +13,7 @@ function randomToken(bytes) {
   crypto.getRandomValues(data);
   let binary = "";
   for (const value of data) binary += String.fromCharCode(value);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
 function randomGuestId(existing) {
@@ -71,7 +71,7 @@ export default {
       }, 201);
     }
 
-    const match = url.pathname.match(/^\\/api\\/rooms\\/([A-Za-z0-9_-]{12,24})\\/connect$/);
+    const match = url.pathname.match(/^\/api\/rooms\/([A-Za-z0-9_-]{12,24})\/connect$/);
     if (match && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
       const roomCode = match[1];
       const role = url.searchParams.get("role");
@@ -177,7 +177,7 @@ export class Room {
     }
 
     if (typeof message === "string") {
-      const failed = message.match(/^HOST_CONNECT_FAILED:(\\d+)$/);
+      const failed = message.match(/^HOST_CONNECT_FAILED:(\d+)$/);
       if (failed) {
         const guest = findGuest(this.ctx, Number(failed[1]));
         if (guest) {
